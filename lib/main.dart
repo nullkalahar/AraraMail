@@ -18,8 +18,10 @@ Future<void> main() async {
   runApp(const ProviderScope(child: AraraMailApp()));
 }
 
+/// App completo; [home] só é trocado nos testes.
 class AraraMailApp extends ConsumerWidget {
-  const AraraMailApp({super.key});
+  final Widget home;
+  const AraraMailApp({super.key, this.home = const _Gate()});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,20 +35,26 @@ class AraraMailApp extends ConsumerWidget {
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: const _Gate(),
+      // O bloqueio fica acima do Navigator: cobre qualquer tela aberta,
+      // inclusive uma mensagem que estava sendo lida.
+      builder: (context, child) => _LockGuard(child: child ?? const SizedBox.shrink()),
+      home: home,
     );
   }
 }
 
-/// Decide a tela inicial: bloqueio (se ativado), login ou caixa de entrada.
-class _Gate extends ConsumerStatefulWidget {
-  const _Gate();
+/// Bloqueio por biometria ou PIN do aparelho (opcional, nas Configurações).
+/// Pede ao abrir o app e ao voltar depois de 1 minuto em segundo plano.
+class _LockGuard extends ConsumerStatefulWidget {
+  final Widget child;
+  const _LockGuard({required this.child});
   @override
-  ConsumerState<_Gate> createState() => _GateState();
+  ConsumerState<_LockGuard> createState() => _LockGuardState();
 }
 
-class _GateState extends ConsumerState<_Gate> with WidgetsBindingObserver {
-  bool _unlocked = false;
+class _LockGuardState extends ConsumerState<_LockGuard> with WidgetsBindingObserver {
+  bool _locked = true;
+  bool _decided = false;
   bool _authenticating = false;
   DateTime? _pausedAt;
 
@@ -54,20 +62,18 @@ class _GateState extends ConsumerState<_Gate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _boot();
+    _init();
   }
 
-  Future<void> _boot() async {
+  Future<void> _init() async {
     final settings = ref.read(settingsProvider);
-    await settings.load();
-    if (!settings.value.appLock) _unlocked = true;
-    if (mounted) setState(() {});
-    if (!_unlocked) await _unlock();
-    await ref.read(mailProvider).start();
-    if (ref.read(mailProvider).loggedIn == true && settings.value.notifications) {
-      await requestNotificationPermission();
-      await scheduleBackgroundCheck();
-    }
+    if (!settings.loaded) await settings.load();
+    if (!mounted) return;
+    setState(() {
+      _decided = true;
+      _locked = settings.value.appLock;
+    });
+    if (_locked) await _unlock();
   }
 
   Future<void> _unlock() async {
@@ -78,9 +84,9 @@ class _GateState extends ConsumerState<_Gate> with WidgetsBindingObserver {
         localizedReason: 'Desbloqueie o Arara Mail',
         persistAcrossBackgrounding: true,
       );
-      if (mounted) setState(() => _unlocked = ok);
+      if (mounted && ok) setState(() => _locked = false);
     } catch (_) {
-      if (mounted) setState(() => _unlocked = false);
+      // Sem biometria nem PIN, ou cancelado: continua bloqueado, com o botão.
     } finally {
       _authenticating = false;
     }
@@ -88,18 +94,15 @@ class _GateState extends ConsumerState<_Gate> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final lock = ref.read(settingsProvider).value.appLock;
-    if (state == AppLifecycleState.paused) _pausedAt = DateTime.now();
+    // O próprio diálogo de biometria pode pausar o app: não conta como saída.
+    if (state == AppLifecycleState.paused && !_authenticating) _pausedAt = DateTime.now();
     if (state == AppLifecycleState.resumed) {
-      // Bloqueia de novo depois de 1 minuto em segundo plano.
-      if (lock && _pausedAt != null && DateTime.now().difference(_pausedAt!) > const Duration(minutes: 1)) {
-        setState(() => _unlocked = false);
+      final away = _pausedAt == null ? Duration.zero : DateTime.now().difference(_pausedAt!);
+      _pausedAt = null;
+      final lock = ref.read(settingsProvider).value.appLock;
+      if (lock && !_locked && !_authenticating && away > const Duration(minutes: 1)) {
+        setState(() => _locked = true);
         _unlock();
-      }
-      final mail = ref.read(mailProvider);
-      if (mail.loggedIn == true) {
-        mail.refresh(full: true, quiet: true);
-        markNotifiedUntilNow();
       }
     }
   }
@@ -112,23 +115,83 @@ class _GateState extends ConsumerState<_Gate> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final settings = ref.watch(settingsProvider);
-    final mail = ref.watch(mailProvider);
-    if (!settings.loaded || (mail.loggedIn == null && _unlocked)) {
-      return const Scaffold(body: Center(child: AraraMailLogo(size: 96)));
-    }
-    if (!_unlocked) {
-      return Scaffold(
-        body: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const AraraMailLogo(size: 96),
-            const SizedBox(height: 24),
-            const Text('Arara Mail está bloqueado'),
-            const SizedBox(height: 16),
-            FilledButton.icon(onPressed: _unlock, icon: const Icon(Icons.lock_open), label: const Text('Desbloquear')),
-          ]),
+    final lockEnabled = ref.watch(settingsProvider.select((s) => s.value.appLock));
+    final showLock = !_decided || (_locked && lockEnabled);
+    return Stack(children: [
+      // Enquanto bloqueado, o conteúdo não é desenhado e não recebe toques.
+      Offstage(offstage: showLock, child: TickerMode(enabled: !showLock, child: widget.child)),
+      if (showLock)
+        Positioned.fill(
+          child: Material(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: Center(
+              child: !_decided
+                  ? const AraraMailLogo(size: 96)
+                  : Column(mainAxisSize: MainAxisSize.min, children: [
+                      const AraraMailLogo(size: 96),
+                      const SizedBox(height: 24),
+                      const Text('Arara Mail está bloqueado'),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: _unlock,
+                        icon: const Icon(Icons.fingerprint),
+                        label: const Text('Desbloquear'),
+                      ),
+                    ]),
+            ),
+          ),
         ),
-      );
+    ]);
+  }
+}
+
+/// Tela inicial: login ou caixa de entrada.
+class _Gate extends ConsumerStatefulWidget {
+  const _Gate();
+  @override
+  ConsumerState<_Gate> createState() => _GateState();
+}
+
+class _GateState extends ConsumerState<_Gate> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _boot();
+  }
+
+  Future<void> _boot() async {
+    final settings = ref.read(settingsProvider);
+    if (!settings.loaded) await settings.load();
+    final mail = ref.read(mailProvider);
+    await mail.start();
+    if (mail.loggedIn == true && settings.value.notifications) {
+      await requestNotificationPermission();
+      await scheduleBackgroundCheck();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final mail = ref.read(mailProvider);
+    if (mail.loggedIn == true) {
+      mail.refresh(full: true, quiet: true);
+      markNotifiedUntilNow();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mail = ref.watch(mailProvider);
+    if (mail.loggedIn == null) {
+      return const Scaffold(body: Center(child: AraraMailLogo(size: 96)));
     }
     return mail.loggedIn == true ? const InboxScreen() : const LoginScreen();
   }
