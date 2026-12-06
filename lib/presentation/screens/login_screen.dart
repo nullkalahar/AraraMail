@@ -32,9 +32,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    var account = _account.text.trim();
+    final typed = _account.text.trim();
     final password = _password.text;
-    if (account.isEmpty || password.isEmpty) {
+    if (typed.isEmpty || password.isEmpty) {
       setState(() => _error = 'Informe o endereço e a senha.');
       return;
     }
@@ -42,8 +42,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       setState(() => _error = 'Informe o código de verificação.');
       return;
     }
-    // "nome" vira "nome@araravpn.com.br".
-    if (!account.contains('@')) account = '$account@${AppConfig.mailDomain}';
+    // Como no Gmail: "lucas" e "lucas@araramail.com.br" entram na mesma conta;
+    // outros domínios precisam ser digitados por inteiro.
+    final account = AppConfig.loginAddress(typed);
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -99,11 +100,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         autocorrect: false,
                         textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.email, AutofillHints.username],
-                        decoration: const InputDecoration(
-                          labelText: 'Endereço de e-mail',
-                          hintText: 'voce@${AppConfig.mailDomain}',
-                          prefixIcon: Icon(Icons.alternate_email),
-                          border: OutlineInputBorder(),
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText: 'Usuário',
+                          hintText: 'seunome',
+                          prefixIcon: const Icon(Icons.person_outline),
+                          // O domínio aparece ao lado enquanto não se digita "@".
+                          suffixText: _account.text.contains('@') ? null : '@${AppConfig.mailDomain}',
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 12),

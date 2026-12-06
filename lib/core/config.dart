@@ -19,6 +19,15 @@ class AppConfig {
     'urn:ietf:params:oauth:scope:mail',
   ];
 
-  static const String mailDomain = 'araravpn.com.br';
+  /// Domínio padrão do Arara Mail: quem digita só "lucas" entra como
+  /// "lucas@araramail.com.br". Qualquer outro domínio (por exemplo o
+  /// @araravpn.com.br) precisa ser escrito por inteiro.
+  static const String mailDomain = 'araramail.com.br';
+
+  /// Endereço usado no login a partir do que foi digitado.
+  static String loginAddress(String input) {
+    final a = input.trim().toLowerCase();
+    return a.contains('@') ? a : '$a@$mailDomain';
+  }
   static const String shieldUrl = 'https://araravpn.com.br/shield';
 }

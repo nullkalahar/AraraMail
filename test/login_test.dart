@@ -44,6 +44,12 @@ AuthService _auth(FakeStalwart s) => AuthService(dio: Dio()..httpClientAdapter =
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
+  test('endereço: só o nome usa @araramail.com.br; outros domínios por inteiro', () {
+    expect(AppConfig.loginAddress(' Lucas '), 'lucas@araramail.com.br');
+    expect(AppConfig.loginAddress('lucas@araramail.com.br'), 'lucas@araramail.com.br');
+    expect(AppConfig.loginAddress('Lucas@AraraVPN.com.br'), 'lucas@araravpn.com.br');
+  });
+
   test('senha certa: código de autorização trocado por tokens com PKCE', () async {
     final s = FakeStalwart((_) => jsonEncode({'type': 'authenticated', 'client_code': 'C1'}));
     final auth = _auth(s);
