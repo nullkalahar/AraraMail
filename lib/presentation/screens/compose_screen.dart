@@ -344,7 +344,12 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
             maxLines: null,
             minLines: 12,
             keyboardType: TextInputType.multiline,
-            decoration: const InputDecoration(hintText: 'Escreva sua mensagem', border: InputBorder.none),
+            decoration: const InputDecoration(
+              hintText: 'Escreva sua mensagem',
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+            ),
           ),
         ]),
       ),
