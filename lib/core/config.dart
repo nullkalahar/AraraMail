@@ -1,15 +1,14 @@
 /// Endereços do servidor Arara Mail (Stalwart).
 ///
 /// Tudo aqui é público: o mesmo que o DNS e o `/.well-known` do servidor já
-/// informam. O app não guarda senhas; o login é feito por OAuth 2.0 + PKCE na
-/// página do próprio servidor.
+/// informam. O login é feito na tela do app, pela API de login do servidor,
+/// com OAuth 2.0 + PKCE; o app não guarda senhas, só os tokens.
 class AppConfig {
   static const String serverBase = 'https://mail.araravpn.com.br';
   static const String sessionUrl = '$serverBase/jmap/session';
   static const String issuer = serverBase;
-  static const String authorizationEndpoint = '$serverBase/login';
+  static const String loginApi = '$serverBase/api/auth';
   static const String tokenEndpoint = '$serverBase/auth/token';
-  static const String deviceEndpoint = '$serverBase/auth/device';
 
   /// Cliente público (sem segredo), como o Stalwart aceita para apps.
   static const String clientId = 'araramail-android';

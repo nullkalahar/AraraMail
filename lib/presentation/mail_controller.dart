@@ -115,13 +115,8 @@ class MailController extends ChangeNotifier {
     await markNotifiedUntilNow();
   }
 
-  Future<void> loginWithBrowser() async {
-    await auth.loginWithBrowser();
-    await _afterLogin();
-  }
-
-  Future<void> completeDeviceLogin(DeviceCode code, bool Function() cancelled) async {
-    await auth.pollDeviceCode(code, cancelled: cancelled);
+  Future<void> login(String account, String password, {String? otp}) async {
+    await auth.login(account, password, otp: otp);
     await _afterLogin();
   }
 

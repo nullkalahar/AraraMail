@@ -10,9 +10,11 @@ já existem, e a criação de endereços aparece como **em breve**.
 
 - **Protocolo:** fala [JMAP](https://jmap.io) (RFC 8620/8621) direto com o
   servidor Stalwart em `mail.araravpn.com.br`. Não usa intermediários.
-- **Login:** OAuth 2.0 com PKCE na página do próprio servidor, ou por código de
-  dispositivo (RFC 8628). O app nunca vê nem guarda a senha. Os tokens ficam no
-  Keystore do Android.
+- **Login:** na própria tela do app, com endereço, senha e, se a conta tiver,
+  código de dois fatores. A senha vai uma única vez para a API de login do
+  servidor, que devolve um código OAuth 2.0 trocado por tokens com PKCE. A senha
+  não é guardada; os tokens ficam no Keystore do Android e podem ser revogados
+  no servidor.
 - **Privacidade:**
   - o HTML das mensagens abre numa WebView sem JavaScript, com uma CSP que não
     deixa nada ser baixado da internet;

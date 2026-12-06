@@ -47,7 +47,6 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         // Retorno do login OAuth (br.com.araramail:/oauth).
-        manifestPlaceholders["appAuthRedirectScheme"] = "br.com.araramail"
     }
 
     signingConfigs {
