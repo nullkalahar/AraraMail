@@ -70,8 +70,8 @@ class ComingSoonBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: AraraColors.amber.withValues(alpha: 0.4)),
         ),
-        child: const Text('Em breve',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AraraColors.amber)),
+        child: Text('Em breve',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AraraColors.warningText(context))),
       );
 }
 
