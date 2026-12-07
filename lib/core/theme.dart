@@ -50,6 +50,7 @@ ThemeData araraTheme(Brightness brightness) {
   );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'IBMPlexSans',
     colorScheme: scheme,
     scaffoldBackgroundColor: c.fundo,
     appBarTheme: AppBarTheme(

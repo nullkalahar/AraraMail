@@ -21,7 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
-// Fontes reais (Roboto e ícones) do próprio SDK; o `flutter test` define FLUTTER_ROOT.
+// Fontes reais: IBM Plex do app e ícones do próprio SDK; o `flutter test` define FLUTTER_ROOT.
 final _fonts = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
 
 class _NoAuth extends AuthService {
@@ -92,16 +92,20 @@ class _DemoMail extends MailController {
 }
 
 Future<void> _loadFonts() async {
-  Future<void> family(String name, List<String> files) async {
+  Future<void> family(String name, List<String> files, {String dir = ''}) async {
     final l = FontLoader(name);
     for (final f in files) {
-      final bytes = File('$_fonts/$f').readAsBytesSync();
+      final bytes = File(dir.isEmpty ? '$_fonts/$f' : '$dir/$f').readAsBytesSync();
       l.addFont(Future.value(ByteData.view(bytes.buffer)));
     }
     await l.load();
   }
 
-  await family('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf', 'Roboto-Black.ttf']);
+  await family(
+    'IBMPlexSans',
+    ['IBMPlexSans-Regular.ttf', 'IBMPlexSans-Medium.ttf', 'IBMPlexSans-SemiBold.ttf', 'IBMPlexSans-Bold.ttf'],
+    dir: 'assets/fonts',
+  );
   await family('MaterialIcons', ['MaterialIcons-Regular.otf']);
 }
 
